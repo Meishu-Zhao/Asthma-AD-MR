@@ -1,0 +1,110 @@
+---
+title: "MR_V3"
+author: "Meishu Zhao"
+date: "2025-08-28"
+output: html_document
+---
+
+```{r,token}
+Sys.setenv(OPENGWAS_JWT="eyJhbGciOiJSUzI1NiIsImtpZCI6ImFwaS1qd3QiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJhcGkub3Blbmd3YXMuaW8iLCJhdWQiOiJhcGkub3Blbmd3YXMuaW8iLCJzdWIiOiJtZWlzaHV6aGFvQGdtYWlsLmNvbSIsImlhdCI6MTc1NjE2MjgzNiwiZXhwIjoxNzU3MzcyNDM2fQ.oZDq5pOH7f14NTE6wYp8w8DXHhqSiZHFvd4W2CKwlbXzwUZIN7UY8RN1DwUPF81YHi6xAEDJ5Nt93h1kglTS_FzhFwfjKixqozRrGADzqnStp9Y1Hmh0MzPB-HaAT7sc3S6r1wuXsXoNt_aAMrf0AA7_ryfmPf0pRi1cflF_bA_X1ICmqUq2ttibCbKj62awUasXwblGy-92hHq9ABCr319t_aNbIWxa7IXC8lFmCPs7huU3ktB6LFGA_HPiciTkJwwRaW40pwJp0gIxBkVJFo7anryAtNw9tAgQ3OwRE7zjHpnh6atytlG0Y-DMiOtpubQ5MIjhABLUaEavh3utgw")
+```
+#asthma:
+ebi-a-GCST90038616 #已测试
+ebi-a-GCST90018795
+ebi-a-GCST90029018
+ebi-a-GCST90018895	
+ebi-a-GCST90014325	
+ebi-a-GCST90013888	
+ukb-d-J10_ASTHMA
+ukb-d-ASTHMA_HOSPITAL1
+ukb-d-ASTHMA_CHILD
+
+#AD:
+ebi-a-GCST90027158 #已测试
+ieu-b-5067
+ebi-a-GCST90012877
+ukb-b-14699
+ebi-a-GCST90012878	
+ebi-a-GCST005921
+ieu-b-2
+ieu-a-297
+ieu-a-824
+finn-b-G6_ALZHEIMER
+finn-b-AD_EO
+finn-b-AD_LO
+finn-b-G6_AD_WIDE
+finn-b-F5_ALZHDEMENT
+
+```{r}
+library(tidyverse)
+library(TwoSampleMR)
+```
+#Step2. read in data
+```{r}
+library(ieugwasr)
+asthma_online <- extract_instruments("ebi-a-GCST90029018") #clump=TRUE ,p values smaller than 5e-8
+alzheimier <- extract_outcome_data(snps = asthma_online$SNP, outcomes = "ebi-a-GCST90012877")
+```
+
+#step3. harmonization
+
+```{r}
+dat <- harmonise_data(asthma_online, alzheimier) # exposure, outcome
+
+```
+
+
+```{r}
+view(dat)
+#write.csv(dat, file = "harmonised_data.csv")
+```
+
+```{r}
+mr(dat)
+```
+
+
+```{r}
+generate_odds_ratios(mr_res=mr(dat))
+```
+
+
+```{r}
+mr_scatter_plot(mr_results=mr(dat), dat=dat)
+```
+
+```{r}
+mr_heterogeneity(dat)
+```
+IVW, Q-pval is 1.019593e-40, 小于 0.05，说明存在异质性
+
+```{r}
+run_mr_presso(dat, NbDistribution = 1000, SignifThreshold = 0.05)
+```
+[[1]]$`MR-PRESSO results`$`Global Test`$Pvalue
+[1] "<0.001"
+
+有异质性
+
+
+
+```{r}
+mr_funnel_plot(singlesnp_results = mr_singlesnp(dat))
+```
+
+
+```{r,多效性}
+mr_pleiotropy_test(dat)
+```
+#0.2054914，大于0.05，说明没有水平多效性
+
+```{r}
+mr_leaveoneout(dat)
+mr_leaveoneout_plot(mr_leaveoneout(dat))
+```
+
+
+
+
+
+

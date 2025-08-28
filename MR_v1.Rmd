@@ -1,0 +1,134 @@
+---
+title: "MR_v1"
+author: "Meishu Zhao"
+date: "2025-08-25"
+output: html_document
+---
+```{r}
+library(tidyverse)
+library(TwoSampleMR)
+```
+
+```{r}
+#read in txt file into r
+outcome_ad <- read.table("ad_hdl.txt", header = TRUE)
+exposure_asthma <- read.table("asthma_hdl.txt", header = TRUE)
+
+```
+
+```{r}
+inst <- exposure_asthma %>% filter(P < 5e-8)
+#length(unique(inst$SNP))
+#length(inst$SNP)
+inst <- inst[!duplicated(inst $SNP), ]
+#write.csv(inst, file = "exposure_asthma.csv")
+
+asthma <- system.file("/Users/zhao/Desktop/Asthma_AD_new/exposure_asthma.csv", package = "TwoSampleMR")
+
+asthma <- read_exposure_data(
+  filename = "/Users/zhao/Desktop/Asthma_AD_new/exposure_asthma.csv",
+  sep = ",",
+  snp_col = "SNP",
+  beta_col = "BETA",
+  se_col = "SE",
+  effect_allele_col = "A1",
+  other_allele_col = "A2",
+  eaf_col = "FRQ",
+  pval_col = "P",
+  chr_col = "CHR",
+  pos_col = "BP"
+#  r2 = 0.001,
+#  kb = 10000
+)
+
+```
+```{r,token}
+Sys.setenv(OPENGWAS_JWT="eyJhbGciOiJSUzI1NiIsImtpZCI6ImFwaS1qd3QiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJhcGkub3Blbmd3YXMuaW8iLCJhdWQiOiJhcGkub3Blbmd3YXMuaW8iLCJzdWIiOiJtZWlzaHV6aGFvQGdtYWlsLmNvbSIsImlhdCI6MTc1NjE2MjgzNiwiZXhwIjoxNzU3MzcyNDM2fQ.oZDq5pOH7f14NTE6wYp8w8DXHhqSiZHFvd4W2CKwlbXzwUZIN7UY8RN1DwUPF81YHi6xAEDJ5Nt93h1kglTS_FzhFwfjKixqozRrGADzqnStp9Y1Hmh0MzPB-HaAT7sc3S6r1wuXsXoNt_aAMrf0AA7_ryfmPf0pRi1cflF_bA_X1ICmqUq2ttibCbKj62awUasXwblGy-92hHq9ABCr319t_aNbIWxa7IXC8lFmCPs7huU3ktB6LFGA_HPiciTkJwwRaW40pwJp0gIxBkVJFo7anryAtNw9tAgQ3OwRE7zjHpnh6atytlG0Y-DMiOtpubQ5MIjhABLUaEavh3utgw")
+```
+
+```{r}
+asthma_exp_dat_clumped <- clump_data(asthma,clump_kb=10000,clump_r2=0.001,clump_p1=1,clump_p2=1,pop="EUR")
+```
+
+```{r}
+combine_data <- merge(asthma_exp_dat_clumped, outcome_ad, by = "SNP")
+#write.csv(combine_data, file = "combine_data.csv")
+
+outcome_dat <- read_outcome_data(
+  filename = "/Users/zhao/Desktop/Asthma_AD_new/combine_data.csv",
+  sep = ",",
+  snp_col = "SNP",
+  beta_col = "BETA",
+  se_col = "SE",
+  effect_allele_col = "A1",
+  other_allele_col = "A2",
+  eaf_col = "FRQ",
+  pval_col = "P"
+)
+```   
+
+```{r,harmonise}
+dat <- harmonise_data(asthma_exp_dat_clumped, outcome_dat)
+```
+
+```{r}
+view(dat)
+#write.csv(dat, file = "harmonised_data.csv")
+```
+
+```{r}
+mr(dat)
+```
+
+
+```{r}
+generate_odds_ratios(mr_res=mr(dat))
+```
+
+
+```{r}
+mr_scatter_plot(mr_results=mr(dat), dat=dat)
+```
+
+```{r}
+mr_heterogeneity(dat)
+```
+IVW, Q-pval is 1.019593e-40, 小于 0.05，说明存在异质性
+
+```{r}
+run_mr_presso(dat, NbDistribution = 1000, SignifThreshold = 0.05)
+```
+[[1]]$`MR-PRESSO results`$`Global Test`$Pvalue
+[1] "<0.001"
+
+有异质性
+
+
+
+```{r}
+mr_funnel_plot(singlesnp_results = mr_singlesnp(dat))
+```
+
+
+```{r,多效性}
+mr_pleiotropy_test(dat)
+```
+#0.2054914，大于0.05，说明没有水平多效性
+
+```{r}
+mr_leaveoneout(dat)
+mr_leaveoneout_plot(mr_leaveoneout(dat))
+```
+#在线提取
+```{r}
+library(ieugwasr)
+bmi_online <- extract_instruments("ieu-a-1126")
+#alzheimier <- extract_outcome_data(snps = bmi_online$SNP, outcomes = "ieu-b_2")
+```
+
+
+
+
+
+
+

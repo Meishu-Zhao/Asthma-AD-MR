@@ -1,0 +1,97 @@
+---
+title: "part1&2"
+author: "Meishu Zhao"
+date: "2025-08-11"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = TRUE, message = TRUE)
+library(data.table)
+library(devtools)
+library(MungeSumstats)
+library(HDL)
+library(BiocManager)
+library(remotes)
+library(SNPlocs.Hsapiens.dbSNP155.GRCh38)
+
+#if (!require("BiocManager")) install.packages("BiocManager")
+#if (!require("remotes")) install.packages("remotes")
+
+# Force installation of required packages
+#BiocManager::install("ieugwasr", force = TRUE)
+#remotes::install_github("MRCIEU/gwasvcf", force = TRUE)
+
+library(ieugwasr)
+library(gwasvcf)
+```
+
+```{r, cache=TRUE}
+# Install packages for GRCh38
+BiocManager::install("SNPlocs.Hsapiens.dbSNP155.GRCh38")
+BiocManager::install("BSgenome.Hsapiens.NCBI.GRCh38")
+
+# Install packages for GRCh37
+BiocManager::install("SNPlocs.Hsapiens.dbSNP155.GRCh37")
+BiocManager::install("BSgenome.Hsapiens.1000genomes.hs37d5")
+```
+
+
+
+```{r, cache=TRUE}
+# Base directory for the project
+base_dir <- "/Users/zhao/Desktop/Asthma_AD"
+
+# Input paths to your existing local files
+asthma_local_in <- file.path(base_dir, "data", "GCST90027158_buildGRCh38.tsv")
+ad_local_in <- file.path(base_dir, "data", "GCST90038616_buildGRCh37.tsv")
+
+# Define directory for cleaned output
+data_cleaned_dir <- file.path(base_dir, "data_cleaned")
+output_dir <- file.path(base_dir, "Output")
+ld_ref_dir <- file.path(base_dir, "LD_reference")
+
+dir.create(data_cleaned_dir, recursive = TRUE, showWarnings = FALSE)
+dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
+dir.create(ld_ref_dir, recursive = TRUE, showWarnings = FALSE)
+
+# Define output file names
+asthma_out <- file.path(data_cleaned_dir, "asthma_standardized.tsv.gz")
+ad_out <- file.path(data_cleaned_dir, "ad_standardized.tsv.gz")
+
+cat("Local Asthma file:", asthma_local_in, "\n")
+cat("Local Alzheimer's file:", ad_local_in, "\n")
+```
+
+```{r, cache=TRUE}
+# Reformat Asthma file
+cat("Reformatting local Asthma data...\n")
+MungeSumstats::format_sumstats(
+  path = asthma_local_in,
+  ref_genome = "GRCh38", # Assuming this is correct from the filename
+  save_path = asthma_out,
+  on_ref_genome = TRUE, .
+  force_new = TRUE
+)
+
+# Reformat Alzheimer's file
+cat("\nReformatting local Alzheimer's data...\n")
+MungeSumstats::format_sumstats(
+  path = ad_local_in,
+  ref_genome = "GRCh37", # Assuming this is correct from the filename
+  save_path = ad_out,
+  on_ref_genome = TRUE,
+  force_new = TRUE
+)
+```
+
+
+
+
+
+
+
+
+
+
+

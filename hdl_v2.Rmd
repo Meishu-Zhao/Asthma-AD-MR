@@ -1,0 +1,98 @@
+---
+title: "HDL_v2"
+author: "Meishu Zhao"
+date: "2025-08-16"
+output: html_document
+---
+
+```{r}
+library(data.table)
+library(dplyr)
+library(tidyr)
+library(stringr)
+```
+
+
+```{r, cache=TRUE}
+
+asthma_data <- read.table("/Users/zhao/Desktop/Asthma_AD/data/Asthma_GCST90038616_buildGRCh37.tsv", 
+                         header = TRUE, sep = "\t", stringsAsFactors = FALSE)
+
+ad_data <- read.table("/Users/zhao/Desktop/Asthma_AD/data/AD_GCST90027158_buildGRCh38.tsv", 
+                     header = TRUE, sep = "\t", stringsAsFactors = FALSE)
+
+
+summary(asthma_data)
+summary(ad_data)
+
+```
+
+```{r}
+
+library(HDL)
+
+
+asthma <- asthma_data
+ad     <- ad_data
+
+asthma <- subset(asthma, !is.na(variant_id) &
+                   INFO >= 0.8 &
+                   effect_allele_frequency >= 0.01 &
+                   effect_allele_frequency <= 0.99)
+
+ad <- subset(ad, !is.na(variant_id) &
+               effect_allele_frequency >= 0.01 &
+               effect_allele_frequency <= 0.99)
+
+
+if (!("beta" %in% names(ad)) || all(is.na(ad$beta))) {
+  if ("odds_ratio" %in% names(ad)) {
+    ad$beta <- log(ad$odds_ratio)
+  }
+}
+if (!("standard_error" %in% names(ad)) || all(is.na(ad$standard_error))) {
+  if (all(c("ci_lower","ci_upper") %in% names(ad))) {
+    ad$standard_error <- (log(ad$ci_upper) - log(ad$ci_lower)) / (2 * 1.96)
+  }
+}
+
+ad$beta[is.infinite(ad$beta)] <- NA
+ad$standard_error[is.infinite(ad$standard_error)] <- NA
+ad <- subset(ad, !is.na(beta) & !is.na(standard_error))
+
+asthma_hdl <- data.frame(
+  SNP  = asthma$variant_id,
+  CHR  = asthma$chromosome,
+  BP   = asthma$base_pair_location,
+  A1   = asthma$effect_allele,
+  A2   = asthma$other_allele,
+  FRQ  = asthma$effect_allele_frequency,
+  BETA = asthma$beta,
+  SE   = asthma$standard_error,
+  P    = if ("p_value" %in% names(asthma)) asthma$p_value else asthma$P_BOLT_LMM_INF
+)
+
+ad_hdl <- data.frame(
+  SNP  = ad$variant_id,
+  CHR  = ad$chromosome,
+  BP   = ad$base_pair_location,
+  A1   = ad$effect_allele,
+  A2   = ad$other_allele,
+  FRQ  = ad$effect_allele_frequency,
+  BETA = ad$beta,
+  SE   = ad$standard_error,
+  P    = ad$p_value
+)
+
+write.table(asthma_hdl, "asthma_hdl.txt", sep = "\t", row.names = FALSE, quote = FALSE)
+write.table(ad_hdl,     "ad_hdl.txt",     sep = "\t", row.names = FALSE, quote = FALSE)
+
+ref_panel_name <- "1000G_EUR_Phase3_baseline"
+
+asthma_sumstat_gz <- HDL.prepare.sumstat("asthma_hdl.txt", ref_panel_name)
+ad_sumstat_gz     <- HDL.prepare.sumstat("ad_hdl.txt",     ref_panel_name)
+
+rg_res <- HDL.rg(asthma_sumstat_gz, ad_sumstat_gz, ref_panel_name)
+print(rg_res)
+```
+
